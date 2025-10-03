@@ -1,6 +1,10 @@
 a.txt
-.venv
+tests
 struct.exe
+
+.venv
 *.spec
 *.env
 /dist
+__pycache__
+*.log

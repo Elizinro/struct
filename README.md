@@ -1,224 +1,303 @@
 # struct-cli
 
-Mini-CLI modular para gerar **estrutura do projeto**, **índice**, **filtros** e **chunks para embeddings** — com GUI simples opcional.
+> Minimal, modular CLI to **map project structure**, **filter files**, and **produce chunks for embeddings (RAG)** — with an **optional lightweight GUI**.
 
-Ele nasceu do seu script original e foi quebrado em módulos e subcomandos:
+- `generate` — creates/updates `estrutura.md`, `estrutura.index.jsonl` (index) and `estrutura.chunks.jsonl` (chunks).
+- `filter` — filter by module, extension, glob, text/regex or git changes.
+- `view` — print any file with line numbers (handy for discussing code fragments).
+- `embed` — output only chunks (ready for your embedding pipeline) with optional filters.
+- `struct_gui` — simple Tkinter GUI to “push a button” and generate.
 
-- `generate` — gera/atualiza `estrutura.md` e, opcionalmente, `estrutura.index.jsonl` (índice) e `estrutura.chunks.jsonl` (chunks para RAG).
-- `filter` — filtra arquivos por módulo/extensão/glob/texto/regex/alterações do git.
-- `view` — exibe um arquivo com numeração de linhas (útil pra discutir trechos).
-- `embed` — gera **somente** os chunks (já pronto para embeddings), com filtros opcionais.
-- GUI opcional (`struct_gui`) para “apertar um botão” e gerar.
+> 💡 **AI‑generated contributions are welcome.** All PRs are reviewed, tested and approved by maintainers.
 
-## Sumário
+---
 
-- [Estrutura do projeto](#estrutura-do-projeto)
-- [Instalação / uso a partir do código-fonte](#instalação--uso-a-partir-do-código-fonte)
-- [Configuração (struct.yaml)](#configuração-structyaml)
-- [Saídas geradas](#saídas-geradas)
-- [Comandos](#comandos)
+## Table of contents
+
+- [Features](#features)
+- [Install from source](#install-from-source)
+- [Quickstart](#quickstart)
+- [Configuration (`struct.yaml`)](#configuration-structyaml)
+- [Outputs](#outputs)
+- [CLI commands](#cli-commands)
+- [Chunk/Embedding strategy](#chunkembedding-strategy)
 - [GUI](#gui)
-- [Build dos executáveis (.exe)](#build-dos-executáveis-exe)
-- [Onde colocar o `.bat` de build](#onde-colocar-o-bat-de-build)
-- [Dicas / próximos passos](#dicas--próximos-passos)
+- [Build Windows executables (PyInstaller)](#build-windows-executables-pyinstaller)
+  - [Launchers (added)](#launchers-added)
+  - [Build script snippet](#build-script-snippet)
+  - [🧪 Quick check](#-quick-check)
+  - [Troubleshooting](#troubleshooting)
+  - [Optional: tolerant imports when running `__main__.py` directly](#optional-tolerant-imports-when-running-__main__py-directly)
+- [Samples / Test matrix (multi‑language)](#samples--test-matrix-multi-language)
+- [Contributing](#contributing)
+- [Roadmap / Checklist](#roadmap--checklist)
+- [License](#license)
 
 ---
 
-## Estrutura do projeto
+## Features
 
-```
-.
-├─ struct_cli/
-│  ├─ __main__.py        # CLI (subcomandos: generate, filter, view, embed)
-│  ├─ config.py          # carrega struct.yaml + defaults
-│  ├─ utils.py           # IO, hashing, linguagem por extensão, ignores, redaction
-│  ├─ scan.py            # scan da árvore, arquitetura, notas automáticas
-│  ├─ deps.py            # parsing de package.json / Cargo.toml / requirements / pyproject
-│  ├─ render_md.py       # renderização e atualização do estrutura.md
-│  ├─ index.py           # gera estrutura.index.jsonl
-│  ├─ chunk.py           # chunking e estrutura.chunks.jsonl
-│  ├─ filtering.py       # filtros (module/ext/glob/regex/git)
-│  ├─ viewer.py          # visualizar arquivo com linhas
-│  └─ gui.py             # GUI leve (tkinter)
-├─ struct.yaml           # (opcional) config do projeto
-└─ build_struct.bat      # (opcional) script para gerar .exe no Windows
-```
+- Zero-config defaults, optional `struct.yaml` for fine control.
+- Understands common language ecosystems: Rust, TS/JS, Python, PHP, C/C++, etc.
+- Honors `.gitignore` / `.dockerignore` by default (toggleable).
+- Heuristics for architecture hints (DDD/Hex/Layered) and dependency discovery.
+- Chunking output **ready for embeddings/RAG**.
+- Friendly **GUI** for non-terminal usage.
+- Windows **single-file EXEs** via PyInstaller (see below).
 
 ---
 
-## Instalação / uso a partir do código-fonte
+## Install from source
 
-Requer **Python 3.9+**.
+Requires **Python 3.9+**.
 
 ```bash
-# (opcional) criar venv
+# optional: create a virtual env
 python -m venv .venv
-# ativar venv
-# Windows:
+
+# Windows
 .venv\Scripts\activate
-# Linux/macOS:
+# Linux/macOS
 source .venv/bin/activate
 
 pip install pyyaml
 ```
 
-Rodar a CLI (a partir da raiz do repo):
+> The project is intentionally dependency-light. If you plan to extend the GUI, Tkinter is already on most Python installs for Windows/macOS. On minimal Linux images, install your distro's Tk package.
+
+---
+
+## Quickstart
+
+Run from the repository root:
 
 ```bash
 python -m struct_cli generate --dir . --out estrutura.md --emit-index --emit-chunks
 ```
 
+Common flags:
+- `--no-gitignore`, `--no-dockerignore`
+- `--notes-file estrutura.notes.json`
+- `--inline-files` (inlines file contents into the Markdown; can get large)
+
 ---
 
-## Configuração (`struct.yaml`)
+## Configuration (`struct.yaml`)
 
-Opcional. Exemplo:
+Optional, example:
 
 ```yaml
-includes: []                 # padrões "negados" (forçar inclusão)
+includes: []                # “force include” patterns
 excludes: ["dist/", "build/"]
 selected_exts: [".rs", ".ts", ".tsx", ".py", ".json", ".toml", ".yml", ".yaml", ".sh", ".tf", ".js", ".jsx", ".css", ".php"]
 
-max_bytes_per_file: 250000   # limite de leitura por arquivo (segurança)
-redact_secrets: true         # mascara possíveis segredos nos chunks
+max_bytes_per_file: 250000  # read cap per file (safety)
+redact_secrets: true        # mask potential secrets in chunks
 
 chunk:
   max_chars: 2000
   overlap: 200
 ```
 
-> Se não existir `struct.yaml`, usamos defaults sensatos.
+If `struct.yaml` is absent, sensible defaults are used.
 
 ---
 
-## Saídas geradas
+## Outputs
 
-- **`estrutura.md`** — Markdown com:
-  - Árvore (respeita `.gitignore`/`.dockerignore`)
-  - Detecção heurística de arquitetura (DDD/Hex/Layered)
-  - Notas (custom via `estrutura.notes.json` + heurísticas)
-  - “Usado no projeto” (deps autodetect das principais linguagens)
-  - Lista/observações de arquivos selecionados ou referência ao índice
-
-- **`estrutura.index.jsonl`** — 1 linha JSON por arquivo: `path`, `lang`, `module`, `size`, `lines`, `sha256`, `tags`…
-
-- **`estrutura.chunks.jsonl`** — 1 linha JSON por chunk com `content`, `path`, `lang`, `module`, `chunk_index`, `chunk_total` etc. (pronto para embeddings).
-
-- **`estrutura.notes.json`** — dicionário de notas custom por caminho.
+- **`estrutura.md`** — project tree (obeys ignore files), architecture heuristics, notes, detected deps, and either a selected files list or an index reference.
+- **`estrutura.index.jsonl`** — one JSON per file: `path`, `lang`, `module`, `size`, `lines`, `sha256`, `tags`, …
+- **`estrutura.chunks.jsonl`** — one JSON per chunk: `content`, `path`, `lang`, `module`, `chunk_index`, `chunk_total`, … (directly feedable to your embedding stack).
+- **`estrutura.notes.json`** — custom notes dictionary per path (optional).
 
 ---
 
-## Comandos
-
-### Generate
+## CLI commands
 
 ```bash
-python -m struct_cli generate \
-  --dir . \
-  --out estrutura.md \
-  --emit-index \
-  --emit-chunks
-# flags úteis:
-# --no-gitignore / --no-dockerignore
-# --notes-file estrutura.notes.json
-# --inline-files (cola conteúdo no MD; pode ficar gigante)
+# Generate everything
+python -m struct_cli generate --dir . --out estrutura.md --emit-index --emit-chunks
 ```
 
-### Filter
-
 ```bash
-# por módulo + extensão
+# Filters
 python -m struct_cli filter --module domains --ext rs
-
-# glob
 python -m struct_cli filter --path "src/**/usecases/*.rs"
-
-# texto/regex
 python -m struct_cli filter --contains "CreateOrder"
 python -m struct_cli filter --regex "pub\\s+struct\\s+\\w+Controller"
-
-# somente alterados no git (desde um commit ou range)
 python -m struct_cli filter --since HEAD~10 --changed
 ```
 
-### View
-
 ```bash
+# View with line numbers
 python -m struct_cli view --path src/api/routes.rs --lines 1:200
 ```
 
-### Embed (somente chunks)
-
 ```bash
-# tudo com defaults do struct.yaml
+# Only chunks (pre-RAG)
 python -m struct_cli embed --out estrutura.chunks.jsonl
-
-# aplicando filtros antes de chunkar
 python -m struct_cli embed --filter --module api --ext rs,ts --max-chars 1800 --overlap 200
 ```
 
 ---
 
-## GUI
+## Chunk/Embedding strategy
 
-Opcional, usando tkinter:
+- **Window**: `max_chars` (default 2000) with `overlap` (default 200).
+- **Adaptive by tokens**: very small code (~100 tokens) → 1 embedding; ~200 tokens → ~2 embeddings (windowed with overlap).  
+  Suggested implementation: estimate tokens (simple GPT‑2 estimator) and split using an **elastic range** (e.g., 70–120, 140–240) to avoid cutting functions or blocks mid‑way.
+
+---
+
+## GUI
 
 ```bash
 python -m struct_cli.gui
 ```
 
-Marcadores para gerar `estrutura.index.jsonl` e/ou `estrutura.chunks.jsonl` estão na tela.
-
 ---
 
-## Build dos executáveis (.exe)
+## Build Windows executables (PyInstaller)
 
-O projeto inclui um `build_struct.bat` que:
+This repository supports producing **single-file EXEs**. The launchers below make PyInstaller happy with relative imports and paths containing spaces.
 
-1. Cria `.venv` local (se não existir).
-2. Instala `pyinstaller` e `pyyaml`.
-3. Gera:
-   - `struct.exe` (CLI)
-   - `struct_gui.exe` (GUI)
-4. Copia os executáveis para a raiz do projeto.
+### Launchers (added)
 
-### Passos
+**`struct_launcher.py`**
 
-1) **Coloque o `build_struct.bat`** na **raiz do repositório**, ao lado da pasta `struct_cli/`.
-2) Dê duplo clique no `.bat` ou rode pelo `cmd`.
-3) Os binários aparecerão em `dist/` e serão copiados para a raiz:
-   - `.\struct.exe`
-   - `.\struct_gui.exe`
-
-> Pré-requisitos: Windows com Python 3.9+ no PATH (ou `py` launcher).
-
----
-
-## Onde colocar o `.bat` de build
-
-**Coloque o `build_struct.bat` na raiz do projeto**, no **mesmo nível da pasta `struct_cli/`** (e opcionalmente do `struct.yaml`).  
-O script usa caminhos relativos como:
-
-```
-%HERE%struct_cli\__main__.py
+```python
+import runpy
+runpy.run_module("struct_cli", run_name="__main__")
 ```
 
-…ou seja, ele **assume** que a pasta `struct_cli/` está **ao lado** do `.bat`.
+**`struct_gui_launcher.py`**
 
-### Alternativas
-- Se preferir pôr em `scripts/build_struct.bat`, ajuste o caminho para subir um nível:
-  ```bat
-  rem exemplo: se o .bat estiver em scripts/
-  set "HERE=%~dp0..\" 
+```python
+from struct_cli.gui import main
+if __name__ == "__main__":
+    main()
+```
+
+Place both files at the repository root (next to `struct_cli/`).
+
+### Build script snippet
+
+Example batch fragment (Windows) used by our builder:
+
+```bat
+rem --- build struct.exe ---
+pushd "%ROOT%"
+"%VENV_PY%" -m PyInstaller ^
+  --onefile ^
+  --clean ^
+  --name struct ^
+  --distpath "%ROOT%dist" ^
+  --workpath "%ROOT%build" ^
+  "%ROOT%struct_launcher.py" || (popd & echo [ERRO] PyInstaller failed (struct). & exit /b 1)
+popd
+
+rem --- build struct_gui.exe (optional) ---
+if exist "%ROOT%struct_gui_launcher.py" (
+  pushd "%ROOT%"
+  "%VENV_PY%" -m PyInstaller ^
+    --onefile ^
+    --clean ^
+    --name struct_gui ^
+    --noconsole ^
+    --distpath "%ROOT%dist" ^
+    --workpath "%ROOT%build" ^
+    "%ROOT%struct_gui_launcher.py" || (popd & echo [ERRO] PyInstaller failed (gui). & exit /b 1)
+  popd
+)
+```
+
+**Notes**  
+- `%ROOT%` should point to the repository root.  
+- `%VENV_PY%` is your virtualenv’s Python (e.g., `.\.venv\Scripts\python.exe`).  
+- Resulting binaries land in `.\dist\`.
+
+### 🧪 Quick check
+
+After building, run:
+
+```powershell
+.\dist\struct.exe --help
+.\dist\struct_gui.exe   # if GUI was built
+```
+
+If you still hit an error, please include in your issue/PR:
+- the full command output, and
+- the results of:
+  ```powershell
+  Get-ChildItem -Name
+  Get-ChildItem struct_cli -Name
   ```
-  ou troque as referências para apontar corretamente para `struct_cli\...`.
+
+### Troubleshooting
+
+- Paths with spaces or relative imports: the **launchers** above avoid most pitfalls.
+- Missing Tkinter on Linux: install your distro’s Tk package.
+- Antivirus locking the EXE: add project folder to exceptions or run from a non‑synced directory.
 
 ---
 
-## Dicas / próximos passos
+## Samples / Test matrix (multi‑language)
 
-- **Grafo de imports** (Mermaid/DOT) por módulo.
-- **Cache em SQLite** (hash por arquivo) para acelerar re-runs.
-- **Validador de segredos** mais completo (git-secrets/regexs adicionais).
-- **“Module cards”** automáticos no `estrutura.md` (resumo por pasta/módulo).
-- Integração com **embeddings** direto (exportar `.ndjson` no formato da sua stack).
+A future-proof way to validate that `struct-cli` inspects but **does not mutate** source trees.
+
+```
+samples/
+  php/           # e.g., Laravel or plain PHP
+  rust/          # Cargo project
+  c/             # CMake or plain Make
+  python/        # pyproject / requirements.txt
+  node/          # package.json monorepo or app
+```
+
+How to use:
+
+```bash
+# from repo root
+python -m struct_cli generate --dir samples --out estrutura.md --emit-index --emit-chunks
+```
+
+Planned (opt‑in, behind a flag): a **mass file rewriter** that injects a single-line banner atop each file (e.g., `// /src/domains/clients/Service.php`) to record the absolute project path at the time `struct` was used — **only** if it’s proven safe (no code breakage).
+
+---
+
+## Contributing
+
+We welcome contributions — **including AI‑assisted ones**.
+
+1. Open an issue describing the problem/feature.
+2. Fork and create a branch: `feat/my-feature` or `fix/my-bug`.
+3. Add examples of CLI usage and expected output to your PR.
+4. State whether AI assisted your contribution.
+
+**Style & tests**
+- Keep functions small and side‑effect free when possible.
+- Don’t break CLI flags without marking as *breaking*.
+- Add unit tests / example runs for critical parts (chunking, filters, parsers).
+
+Please also see `CODE_OF_CONDUCT.md`. By submitting a PR you agree to it.
+
+---
+
+## Roadmap / Checklist
+
+- [ ] Document AI contributions policy in `CONTRIBUTING.md`
+- [ ] Curate `good first issue` / `help wanted`
+- [ ] Refine chunking by **token ranges** (e.g., 70–120 / 140–240)
+- [ ] Import graph (Mermaid/DOT) by module
+- [ ] SQLite cache (per-file hash) for faster re-runs
+- [ ] Secrets validator with expanded rules
+- [ ] Automatic “module cards” in `estrutura.md`
+- [ ] Export `.ndjson` in your embedding stack’s schema
+- [ ] **Mass header injector** (opt‑in) to write full path as a first line, proving it does not break builds
+- [ ] Populate `samples/` matrix (PHP, Rust, C, Python, Node)
+
+---
+
+## License
+
+MIT. See `LICENSE`.

@@ -1,4 +1,4 @@
-# /render_md.py
+# struct_cli/render_md.py
 
 from __future__ import annotations
 

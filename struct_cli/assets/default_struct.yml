@@ -1,0 +1,20 @@
+includes: []
+excludes:
+  - .git/
+  - node_modules/
+  - target/
+  - .venv/
+selected_exts:
+  - .rs
+  - .py
+  - .ts
+  - .js
+  - .tsx
+  - .jsx
+  - .json
+  - .yml
+  - .yaml
+  - .toml
+inline_files: false
+emit_index:  true
+emit_chunks: true

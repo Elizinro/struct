@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-# /__main__.py
-
 import argparse, sys, json, re
 from pathlib import Path
 
 from .config import load_config
-from .scan import list_dir_tree, infer_architecture, load_notes, save_notes, build_notes, collect_selected_files, load_ignore_file, should_ignore, DEFAULT_NOTES_FILE
+from .scan import (
+    list_dir_tree, infer_architecture, load_notes, save_notes, build_notes,
+    collect_selected_files, load_ignore_file, should_ignore, DEFAULT_NOTES_FILE
+)
 from .deps import build_used_block
 from .render_md import render_section, write_marked_section
 from .index import build_index_jsonl
@@ -18,6 +19,7 @@ from .viewer import print_file_with_lines
 def cmd_generate(ns: argparse.Namespace) -> int:
     root = Path(ns.dir).resolve()
     cfg  = load_config(root, ns)
+
     # ignores
     git_ig, git_neg = ([], [])
     doc_ig, doc_neg = ([], [])
@@ -49,13 +51,15 @@ def cmd_generate(ns: argparse.Namespace) -> int:
 
     notes_list, pending = build_notes(paths, notes)
     used_block = build_used_block(root)
-    files_block = ""
+
     if ns.inline_files:
         files_block = "\n".join(f"- {p}" for p in collect_selected_files(paths))
     else:
-        files_block = "_Arquivos listados no índice (veja estrutura.index.jsonl)._"
+        files_block = "_Arquivos listados no índice (use --emit-index para gerar estrutura.index.jsonl)._"
 
-    section = render_section(root.name, tree_text, arch_text, notes_list, pending, used_block, files_block, notes_file=ns.notes_file)
+    section = render_section(
+        root.name, tree_text, arch_text, notes_list, pending, used_block, files_block, notes_file=ns.notes_file
+    )
     write_marked_section(root / ns.out, section)
 
     # Índice e chunks (opcionais)
@@ -74,15 +78,17 @@ def cmd_generate(ns: argparse.Namespace) -> int:
 
 def cmd_filter(ns: argparse.Namespace) -> int:
     root = Path(ns.dir).resolve()
-    out = run_filters(root,
-                      module=ns.module,
-                      exts=(ns.ext.split(",") if ns.ext else None),
-                      glob=ns.path,
-                      contains=ns.contains,
-                      regex=ns.regex,
-                      since=ns.since,
-                      only_changed=ns.changed,
-                      json_out=ns.json)
+    out = run_filters(
+        root,
+        module=ns.module,
+        exts=(ns.ext.split(",") if ns.ext else None),
+        glob=ns.path,
+        contains=ns.contains,
+        regex=ns.regex,
+        since=ns.since,
+        only_changed=ns.changed,
+        json_out=ns.json
+    )
     if ns.json:
         print(json.dumps(out, ensure_ascii=False, indent=2))
     else:
@@ -104,24 +110,27 @@ def cmd_view(ns: argparse.Namespace) -> int:
 def cmd_embed(ns: argparse.Namespace) -> int:
     root = Path(ns.dir).resolve()
     cfg = load_config(root, ns)
-    # filtro inicial (opcional)
     files = None
     if ns.filter:
-        res = run_filters(root,
-                          module=ns.module,
-                          exts=(ns.ext.split(",") if ns.ext else None),
-                          glob=ns.path,
-                          contains=ns.contains,
-                          regex=ns.regex,
-                          since=ns.since,
-                          only_changed=ns.changed,
-                          json_out=False)
+        res = run_filters(
+            root,
+            module=ns.module,
+            exts=(ns.ext.split(",") if ns.ext else None),
+            glob=ns.path,
+            contains=ns.contains,
+            regex=ns.regex,
+            since=ns.since,
+            only_changed=ns.changed,
+            json_out=False
+        )
         files = [str(Path(f)) for f in res]
-    # chunking
+
     out_file = root / ns.out
-    build_chunks_jsonl(root, None, cfg, out_path=out_file,
-                       max_chars=ns.max_chars, overlap=ns.overlap,
-                       files_whitelist=files)
+    build_chunks_jsonl(
+        root, None, cfg, out_path=out_file,
+        max_chars=ns.max_chars, overlap=ns.overlap,
+        files_whitelist=files
+    )
     print(f"✅ Chunks salvos em: {out_file}")
     return 0
 

@@ -1,4 +1,4 @@
-# /utils.py
+# struct_cli/utils.py
 
 from __future__ import annotations
 import fnmatch, hashlib, json, re

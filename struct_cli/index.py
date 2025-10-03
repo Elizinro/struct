@@ -1,4 +1,4 @@
-# /index.py
+# struct_cli/index.py
 
 from __future__ import annotations
 from pathlib import Path

@@ -1,4 +1,4 @@
-# /chunk.py
+# struct_cli/chunk.py
 
 from __future__ import annotations
 from pathlib import Path
