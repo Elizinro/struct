@@ -301,3 +301,12 @@ Please also see `CODE_OF_CONDUCT.md`. By submitting a PR you agree to it.
 ## License
 
 MIT. See `LICENSE`.
+
+--------- ADD IN README ----------
+
+If want to includes something that excludes, just put includes in .yml:
+'''
+includes:
+  - "docs/**.md"
+  - "*.sql"
+'''

@@ -4,17 +4,39 @@ excludes:
   - node_modules/
   - target/
   - .venv/
-selected_exts:
-  - .rs
-  - .py
-  - .ts
-  - .js
-  - .tsx
-  - .jsx
-  - .json
-  - .yml
-  - .yaml
-  - .toml
-inline_files: false
+  - dist/
+  - build/
+  - struct.index.jsonl
+  - struct.chunks.jsonl
+  - struct.notes.json
+  - struct.md
+  - struct.yml
+  - "*.png"
+  - "*.jpg"
+  - "*.jpeg"
+  - "*.gif"
+  - "*.webp"
+  - "*.ico"
+  - "*.pdf"
+  - "*.zip"
+  - "*.7z"
+  - "*.gz"
+  - "*.rar"
+  - "*.mp3"
+  - "*.mp4"
+  - "*.mov"
+  - "*.avi"
+  - "*.wav"
+  - "*.exe"
+  - "*.dll"
+  - "*.so"
+  - "*.dylib"
+selected_exts: [ .rs, .py, .ts, .js, .tsx, .jsx, .json, .yml, .yaml, .toml, .tf, .sh, .css, .php ]
+inline_files: true
 emit_index:  true
 emit_chunks: true
+max_bytes_per_file: 250000
+chunk:
+  max_chars: 2000
+  overlap: 200
+redact_secrets: true

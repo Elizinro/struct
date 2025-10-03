@@ -10,12 +10,12 @@ import argparse
 def main():
     win = tk.Tk()
     win.title("struct – GUI simples")
-    win.geometry("520x180")
+    win.geometry("520x200")
 
     dir_var = tk.StringVar(value=str(Path(".").resolve()))
-    out_var = tk.StringVar(value="estrutura.md")
+    out_var = tk.StringVar(value="struct.md")
     emit_index = tk.BooleanVar(value=True)
-    emit_chunks= tk.BooleanVar(value=False)
+    emit_chunks= tk.BooleanVar(value=True)
 
     def pick_dir():
         d = filedialog.askdirectory()
@@ -23,14 +23,15 @@ def main():
 
     def run_generate():
         ns = argparse.Namespace(
-            dir=dir_var.get(), out=out_var.get(), notes_file="estrutura.notes.json",
+            dir=dir_var.get(), out=out_var.get(), notes_file="struct.notes.json",
             no_dockerignore=False, no_gitignore=False,
-            emit_index=emit_index.get(), emit_chunks=emit_chunks.get(),
+            emit_index=True if emit_index.get() else False,
+            emit_chunks=True if emit_chunks.get() else False,
             inline_files=False
         )
         try:
             cmd_generate(ns)
-            messagebox.showinfo("OK", "estrutura.md gerado com sucesso!")
+            messagebox.showinfo("OK", "struct.md gerado com sucesso!")
         except Exception as e:
             messagebox.showerror("Erro", str(e))
 
@@ -41,8 +42,8 @@ def main():
     tk.Label(win, text="Saída .md:").grid(row=1, column=0, sticky="e", padx=6)
     tk.Entry(win, textvariable=out_var, width=48).grid(row=1, column=1, padx=6)
 
-    tk.Checkbutton(win, text="Gerar estrutura.index.jsonl", variable=emit_index).grid(row=2, column=1, sticky="w", padx=6)
-    tk.Checkbutton(win, text="Gerar estrutura.chunks.jsonl", variable=emit_chunks).grid(row=3, column=1, sticky="w", padx=6)
+    tk.Checkbutton(win, text="Gerar struct.index.jsonl", variable=emit_index).grid(row=2, column=1, sticky="w", padx=6)
+    tk.Checkbutton(win, text="Gerar struct.chunks.jsonl", variable=emit_chunks).grid(row=3, column=1, sticky="w", padx=6)
 
     tk.Button(win, text="Gerar", command=run_generate).grid(row=4, column=1, pady=12)
     win.mainloop()

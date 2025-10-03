@@ -45,7 +45,9 @@ def parse_cargo_toml(path: Path) -> list[str]:
         name, rest = s.split("=",1)
         name = name.strip().strip('"'); rest = rest.strip()
         if name=="package": continue
-        if rest.startswith('"'): out.append(f"- {name} @{rest.strip().strip('\"')}")
+        if rest.startswith('"'):
+            ver = rest.strip().strip('"')
+            out.append(f"- {name} @{ver}")
         elif rest.startswith("{"): out.append(f"- {name} {_cargo_extract_kv(rest)}".rstrip())
         else: out.append(f"- {name} {rest}")
     return out

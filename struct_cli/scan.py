@@ -3,12 +3,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Tuple, Set, Dict, List
-from .utils import should_ignore, load_ignore_file, read_text_raw
+from .utils import should_ignore, load_ignore_file, read_text_raw, pick_fence, lang_for_file
 from .utils import DEFAULT_IGNORES as _DEFAULT_IGNORES
 
-MARK_START = "<!-- START:STRUCTURE -->"
-MARK_END   = "<!-- END:STRUCTURE -->"
-DEFAULT_NOTES_FILE = "estrutura.notes.json"
+DEFAULT_NOTES_FILE = "struct.notes.json"
 
 NOTE_MAP = {
     "src":"Código-fonte principal do serviço.",
@@ -114,3 +112,47 @@ def collect_selected_files(paths: Set[str]) -> List[str]:
         if ext.lower() in SELECTED_EXTS and base not in EXCL:
             out.append(rel)
     return out
+
+def build_files_block_md(paths: Set[str], base_dir: Path, cfg) -> str:
+    """Gera sumário + conteúdo dos arquivos selecionados (respeita selected_exts e max_bytes)."""
+    base = Path(base_dir)
+    sel_exts = {e.lower() for e in (cfg.selected_exts or [])}
+    skip_names = {"estrutura.index.jsonl", "estrutura.chunks.jsonl", "estrutura.md", "struct.yaml"}
+
+    files = []
+    for rel in sorted(paths, key=str.lower):
+        p = (base / rel)
+        if not p.is_file(): 
+            continue
+        if p.name in skip_names:
+            continue
+        if sel_exts and p.suffix.lower() not in sel_exts:
+            continue
+        try:
+            if p.stat().st_size > cfg.max_bytes_per_file:
+                continue
+        except Exception:
+            continue
+        files.append(rel)
+
+    if not files:
+        return "_Nenhum arquivo com as extensões selecionadas._"
+
+    summary = "\n".join(f"- {p}" for p in files)
+    sections = []
+    for rel in files:
+        ap = (base / rel)
+        try:
+            content = read_text_raw(ap)
+        except Exception as e:
+            sections.append(f"### {rel}\n_Erro ao ler: {e}_\n")
+            continue
+        fence = pick_fence(content)
+        lang = lang_for_file(ap)
+        header = f"### {rel}\n"
+        if lang:
+            sections.append(f"{header}{fence}{lang}\n{content}\n{fence}\n")
+        else:
+            sections.append(f"{header}{fence}\n{content}\n{fence}\n")
+
+    return f"{summary}\n\n" + "\n".join(sections)

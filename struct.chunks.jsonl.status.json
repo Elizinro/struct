@@ -1,0 +1,15 @@
+{
+  "out_file": "C:\\Users\\Pichau\\Desktop\\Abibibi\\General\\struct\\struct.chunks.jsonl",
+  "total_files": 17,
+  "done_files": 17,
+  "written_rows": 66,
+  "bytes_read": 47103,
+  "elapsed_sec": 0.016,
+  "eta_sec": 0.0,
+  "last_file": "struct_launcher.py",
+  "errors": 0,
+  "chunk": {
+    "max_chars": 2000,
+    "overlap": 200
+  }
+}

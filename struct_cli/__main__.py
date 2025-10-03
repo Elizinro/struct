@@ -7,7 +7,8 @@ from pathlib import Path
 from .config import load_config
 from .scan import (
     list_dir_tree, infer_architecture, load_notes, save_notes, build_notes,
-    collect_selected_files, load_ignore_file, should_ignore, DEFAULT_NOTES_FILE
+    load_ignore_file, DEFAULT_NOTES_FILE,
+    build_files_block_md
 )
 from .deps import build_used_block
 from .render_md import render_section, write_marked_section
@@ -15,6 +16,14 @@ from .index import build_index_jsonl
 from .chunk import build_chunks_jsonl
 from .filtering import run_filters
 from .viewer import print_file_with_lines
+
+def _resolve_bool(ns_val, cfg_val: bool|None, default: bool) -> bool:
+    # ns_val pode ser True/False/None (BooleanOptionalAction)
+    if ns_val is not None:
+        return bool(ns_val)
+    if cfg_val is not None:
+        return bool(cfg_val)
+    return default
 
 def cmd_generate(ns: argparse.Namespace) -> int:
     root = Path(ns.dir).resolve()
@@ -33,9 +42,9 @@ def cmd_generate(ns: argparse.Namespace) -> int:
     tree_text, paths = list_dir_tree(root, ignores, negs)
     arch_text = infer_architecture(paths)
 
+    # notas — migração de legado se necessário
     notes_path = root / ns.notes_file
     notes = load_notes(notes_path)
-
     changed = False
     for rel in paths:
         if rel not in notes:
@@ -52,28 +61,31 @@ def cmd_generate(ns: argparse.Namespace) -> int:
     notes_list, pending = build_notes(paths, notes)
     used_block = build_used_block(root)
 
-    if ns.inline_files:
-        files_block = "\n".join(f"- {p}" for p in collect_selected_files(paths))
+    inline_files = _resolve_bool(ns.inline_files, cfg.inline_files, False)
+    if inline_files:
+        files_block = build_files_block_md(paths, root, cfg)
     else:
-        files_block = "_Arquivos listados no índice (use --emit-index para gerar estrutura.index.jsonl)._"
+        files_block = "_Arquivos listados no índice (use --emit-index para gerar struct.index.jsonl)._"
 
     section = render_section(
         root.name, tree_text, arch_text, notes_list, pending, used_block, files_block, notes_file=ns.notes_file
     )
-    write_marked_section(root / ns.out, section)
+    write_marked_section(root / ns.out, section, overwrite=True)
 
-    # Índice e chunks (opcionais)
-    if ns.emit_index:
+    do_index  = _resolve_bool(ns.emit_index,  cfg.emit_index,  True)
+    do_chunks = _resolve_bool(ns.emit_chunks, cfg.emit_chunks, False)
+
+    if do_index:
         build_index_jsonl(root, paths, ignores, negs, cfg)
-    if ns.emit_chunks:
-        build_chunks_jsonl(root, paths, cfg, out_path=root / "estrutura.chunks.jsonl")
+    if do_chunks:
+        build_chunks_jsonl(root, paths, cfg, out_path=root / "struct.chunks.jsonl")
 
     print(f"✅ Estrutura atualizada em: {ns.out}")
     if ignores: print(f"• Ignorando: {ignores}")
     if negs:    print(f"• Negações: {negs}")
     if changed: print(f"• Notas sincronizadas em: {notes_path.name}")
-    if ns.emit_index:  print("• Gerado: estrutura.index.jsonl")
-    if ns.emit_chunks: print("• Gerado: estrutura.chunks.jsonl")
+    if do_index:  print("• Gerado: struct.index.jsonl")
+    if do_chunks: print("• Gerado: struct.chunks.jsonl")
     return 0
 
 def cmd_filter(ns: argparse.Namespace) -> int:
@@ -135,18 +147,21 @@ def cmd_embed(ns: argparse.Namespace) -> int:
     return 0
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser("struct", description="Gera índice/MD, filtra e exporta chunks para RAG.")
+    ap = argparse.ArgumentParser("struct", description="Gera struct.md, índice e chunks para RAG.")
     sp = ap.add_subparsers(dest="cmd", required=True)
 
-    g = sp.add_parser("generate", help="Gera estrutura.md, índice e chunks.")
+    Bool = argparse.BooleanOptionalAction
+
+    g = sp.add_parser("generate", help="Gera struct.md, índice e chunks.")
     g.add_argument("--dir", default=".", help="Diretório raiz")
-    g.add_argument("--out", default="estrutura.md", help="Arquivo Markdown de saída")
+    g.add_argument("--out", default="struct.md", help="Arquivo Markdown de saída")
     g.add_argument("--notes-file", default=DEFAULT_NOTES_FILE, help="Arquivo de notas custom")
     g.add_argument("--no-dockerignore", action="store_true")
     g.add_argument("--no-gitignore", action="store_true")
-    g.add_argument("--emit-index", action="store_true", help="Gerar estrutura.index.jsonl")
-    g.add_argument("--emit-chunks", action="store_true", help="Gerar estrutura.chunks.jsonl")
-    g.add_argument("--inline-files", action="store_true", help="Colar conteúdo de arquivos no MD (pode ficar grande)")
+    # tri-state: se ausente, usamos config.yml; se nem lá tiver, usamos default
+    g.add_argument("--emit-index", action=Bool, default=None, help="Gerar (ou não) struct.index.jsonl")
+    g.add_argument("--emit-chunks", action=Bool, default=None, help="Gerar (ou não) struct.chunks.jsonl")
+    g.add_argument("--inline-files", action=Bool, default=None, help="Colar conteúdo de arquivos no MD")
     g.set_defaults(func=cmd_generate)
 
     f = sp.add_parser("filter", help="Filtra arquivos via índice / heurística.")
@@ -169,7 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sp.add_parser("embed", help="Exporta chunks para embeddings (JSONL).")
     e.add_argument("--dir", default=".")
-    e.add_argument("--out", default="estrutura.chunks.jsonl")
+    e.add_argument("--out", default="struct.chunks.jsonl")
     e.add_argument("--max-chars", type=int, default=2000)
     e.add_argument("--overlap", type=int, default=200)
     e.add_argument("--filter", action="store_true", help="Aplicar filtros abaixo")

@@ -5,18 +5,20 @@ from pathlib import Path
 import json, subprocess, re
 from typing import Optional
 
+
 def _load_index(root: Path) -> list[dict]:
-    p = root / "estrutura.index.jsonl"
-    if not p.exists():
-        return []
-    out=[]
-    for line in p.read_text(encoding="utf-8").splitlines():
-        if not line.strip(): continue
-        try:
-            out.append(json.loads(line))
-        except Exception:
-            pass
-    return out
+    for candidate in ("struct.index.jsonl"):
+        p = root / candidate
+        if p.exists():
+            out=[]
+            for line in p.read_text(encoding="utf-8").splitlines():
+                if not line.strip(): continue
+                try:
+                    out.append(json.loads(line))
+                except Exception:
+                    pass
+            return out
+    return []
 
 def _git_changed(root: Path, since: Optional[str], only_changed: bool) -> set[str]:
     files=set()

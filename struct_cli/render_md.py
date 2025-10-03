@@ -1,6 +1,7 @@
 # struct_cli/render_md.py
 
 from __future__ import annotations
+import re
 
 MARK_START = "<!-- START:STRUCTURE -->"
 MARK_END   = "<!-- END:STRUCTURE -->"
@@ -32,15 +33,18 @@ def render_section(project: str, tree_text: str, arch_text: str,
 {pend_block}
 {MARK_END}"""
 
-def write_marked_section(out_file, section_text: str):
-    out_file = out_file
-    if not out_file.exists():
-        out_file.write_text(section_text + "\n", encoding="utf-8"); return
-    content = out_file.read_text(encoding="utf-8")
-    if MARK_START in content and MARK_END in content:
-        pre = content.split(MARK_START)[0]
-        pos = content.split(MARK_END)[1]
-        newc = pre + section_text + pos
+def write_marked_section(out_file, section_text: str, overwrite: bool = True):
+    """Se overwrite=True (padrão), zera e reescreve o arquivo inteiro.
+       Se overwrite=False, substitui apenas o bloco START..END via regex."""
+    if overwrite:
+        out_file.write_text(section_text + "\n", encoding="utf-8")
+        return
+
+    # modo preservação (opcional): substitui somente a faixa marcada
+    content = out_file.read_text(encoding="utf-8") if out_file.exists() else ""
+    pattern = re.compile(re.escape(MARK_START) + r".*?" + re.escape(MARK_END), re.DOTALL)
+    if pattern.search(content):
+        newc = pattern.sub(section_text, content)
     else:
-        newc = content.rstrip() + "\n\n" + section_text + "\n"
+        newc = section_text + "\n"
     out_file.write_text(newc, encoding="utf-8")
