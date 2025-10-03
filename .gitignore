@@ -1,0 +1,6 @@
+a.txt
+.venv
+struct.exe
+*.spec
+*.env
+/dist
